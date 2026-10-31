@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
@@ -8,6 +9,7 @@ import 'package:uuid/uuid.dart';
 import '../models/document.dart';
 import '../models/folder.dart';
 import '../models/tag.dart';
+import 'encryption_service.dart';
 
 /// Database service for local storage operations
 class DatabaseService {
@@ -24,6 +26,9 @@ class DatabaseService {
     _database = await openDatabase(
       dbPath,
       version: 2, // Increment version for migration
+      onConfigure: (db) async {
+        await db.execute('PRAGMA foreign_keys = ON;');
+      },
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
     );
@@ -121,41 +126,77 @@ class DatabaseService {
 
   /// Insert a new document
   static Future<void> insertDocument(Document document) async {
-    await db.insert('documents', {
-      'id': document.id,
-      'name': document.name,
-      'created_at': document.createdAt.millisecondsSinceEpoch,
-      'modified_at': document.modifiedAt.millisecondsSinceEpoch,
-      'folder_id': document.folderId,
-      'ocr_text': document.ocrText,
-      'thumbnail_path': document.thumbnailPath,
-    });
-
-    // Insert pages
-    for (final page in document.pages) {
-      await insertPage(document.id, page);
-    }
-
-    // Insert tag associations
-    for (final tagId in document.tagIds) {
-      await db.insert('document_tags', {
-        'document_id': document.id,
-        'tag_id': tagId,
+    await db.transaction((txn) async {
+      await txn.insert('documents', {
+        'id': document.id,
+        'name': document.name,
+        'created_at': document.createdAt.millisecondsSinceEpoch,
+        'modified_at': document.modifiedAt.millisecondsSinceEpoch,
+        'folder_id': document.folderId,
+        'ocr_text': document.ocrText,
+        'thumbnail_path': document.thumbnailPath,
       });
-    }
+
+      // Insert pages
+      for (final page in document.pages) {
+        await txn.insert('pages', {
+          'id': page.id,
+          'document_id': document.id,
+          'image_path': page.imagePath,
+          'processed_image_path': page.processedImagePath,
+          'page_number': page.pageNumber,
+          'applied_filter': page.appliedFilter.name,
+          'ocr_text': page.ocrText,
+        });
+      }
+
+      // Insert tag associations
+      for (final tagId in document.tagIds) {
+        await txn.insert('document_tags', {
+          'document_id': document.id,
+          'tag_id': tagId,
+        });
+      }
+    });
   }
 
-  /// Get all documents
+  /// Get all documents (optimized to eliminate N+1 queries)
   static Future<List<Document>> getAllDocuments() async {
     final docs = await db.query('documents', orderBy: 'modified_at DESC');
-    final documents = <Document>[];
+    if (docs.isEmpty) return [];
 
-    for (final doc in docs) {
-      final pages = await getPagesForDocument(doc['id'] as String);
-      final tagIds = await getTagIdsForDocument(doc['id'] as String);
+    // Fetch all pages and tag mappings in two batch queries
+    final allPagesRaw = await db.query('pages', orderBy: 'page_number ASC');
+    final allTagsRaw = await db.query('document_tags');
 
-      documents.add(Document(
-        id: doc['id'] as String,
+    // Group pages by document_id
+    final pagesByDoc = <String, List<ScannedPage>>{};
+    for (final p in allPagesRaw) {
+      final docId = p['document_id'] as String;
+      pagesByDoc.putIfAbsent(docId, () => []).add(ScannedPage(
+        id: p['id'] as String,
+        imagePath: p['image_path'] as String,
+        processedImagePath: p['processed_image_path'] as String?,
+        pageNumber: p['page_number'] as int,
+        appliedFilter: FilterType.values.firstWhere(
+          (f) => f.name == p['applied_filter'],
+          orElse: () => FilterType.original,
+        ),
+        ocrText: p['ocr_text'] as String?,
+      ));
+    }
+
+    // Group tagIds by document_id
+    final tagIdsByDoc = <String, List<String>>{};
+    for (final t in allTagsRaw) {
+      final docId = t['document_id'] as String;
+      tagIdsByDoc.putIfAbsent(docId, () => []).add(t['tag_id'] as String);
+    }
+
+    return docs.map((doc) {
+      final id = doc['id'] as String;
+      return Document(
+        id: id,
         name: doc['name'] as String,
         createdAt:
             DateTime.fromMillisecondsSinceEpoch(doc['created_at'] as int),
@@ -164,12 +205,10 @@ class DatabaseService {
         folderId: doc['folder_id'] as String?,
         ocrText: doc['ocr_text'] as String?,
         thumbnailPath: doc['thumbnail_path'] as String?,
-        pages: pages,
-        tagIds: tagIds,
-      ));
-    }
-
-    return documents;
+        pages: pagesByDoc[id] ?? [],
+        tagIds: tagIdsByDoc[id] ?? [],
+      );
+    }).toList();
   }
 
   /// Get a document by ID
@@ -195,7 +234,7 @@ class DatabaseService {
     );
   }
 
-  /// Get documents in a specific folder
+  /// Get documents in a specific folder (batch optimized)
   static Future<List<Document>> getDocumentsInFolder(String folderId) async {
     final docs = await db.query(
       'documents',
@@ -203,14 +242,42 @@ class DatabaseService {
       whereArgs: [folderId],
       orderBy: 'modified_at DESC',
     );
-    final documents = <Document>[];
+    if (docs.isEmpty) return [];
 
-    for (final doc in docs) {
-      final pages = await getPagesForDocument(doc['id'] as String);
-      final tagIds = await getTagIdsForDocument(doc['id'] as String);
+    final docIds = docs.map((d) => "'${d['id']}'").join(',');
+    final pagesRaw = await db.rawQuery(
+      'SELECT * FROM pages WHERE document_id IN ($docIds) ORDER BY page_number ASC',
+    );
+    final tagsRaw = await db.rawQuery(
+      'SELECT * FROM document_tags WHERE document_id IN ($docIds)',
+    );
 
-      documents.add(Document(
-        id: doc['id'] as String,
+    final pagesByDoc = <String, List<ScannedPage>>{};
+    for (final p in pagesRaw) {
+      final docId = p['document_id'] as String;
+      pagesByDoc.putIfAbsent(docId, () => []).add(ScannedPage(
+        id: p['id'] as String,
+        imagePath: p['image_path'] as String,
+        processedImagePath: p['processed_image_path'] as String?,
+        pageNumber: p['page_number'] as int,
+        appliedFilter: FilterType.values.firstWhere(
+          (f) => f.name == p['applied_filter'],
+          orElse: () => FilterType.original,
+        ),
+        ocrText: p['ocr_text'] as String?,
+      ));
+    }
+
+    final tagIdsByDoc = <String, List<String>>{};
+    for (final t in tagsRaw) {
+      final docId = t['document_id'] as String;
+      tagIdsByDoc.putIfAbsent(docId, () => []).add(t['tag_id'] as String);
+    }
+
+    return docs.map((doc) {
+      final id = doc['id'] as String;
+      return Document(
+        id: id,
         name: doc['name'] as String,
         createdAt:
             DateTime.fromMillisecondsSinceEpoch(doc['created_at'] as int),
@@ -219,43 +286,53 @@ class DatabaseService {
         folderId: doc['folder_id'] as String?,
         ocrText: doc['ocr_text'] as String?,
         thumbnailPath: doc['thumbnail_path'] as String?,
-        pages: pages,
-        tagIds: tagIds,
-      ));
-    }
-
-    return documents;
+        pages: pagesByDoc[id] ?? [],
+        tagIds: tagIdsByDoc[id] ?? [],
+      );
+    }).toList();
   }
 
-  /// Update a document (including pages and tags)
+  /// Update a document (atomic transaction including pages and tags)
   static Future<void> updateDocument(Document document) async {
-    await db.update(
-      'documents',
-      {
-        'name': document.name,
-        'modified_at': document.modifiedAt.millisecondsSinceEpoch,
-        'folder_id': document.folderId,
-        'ocr_text': document.ocrText,
-        'thumbnail_path': document.thumbnailPath,
-      },
-      where: 'id = ?',
-      whereArgs: [document.id],
-    );
+    await db.transaction((txn) async {
+      await txn.update(
+        'documents',
+        {
+          'name': document.name,
+          'modified_at': document.modifiedAt.millisecondsSinceEpoch,
+          'folder_id': document.folderId,
+          'ocr_text': document.ocrText,
+          'thumbnail_path': document.thumbnailPath,
+        },
+        where: 'id = ?',
+        whereArgs: [document.id],
+      );
 
-    // Sync pages: delete existing and re-insert
-    await db.delete('pages', where: 'document_id = ?', whereArgs: [document.id]);
-    for (final page in document.pages) {
-      await insertPage(document.id, page);
-    }
+      // Sync pages: delete existing and re-insert
+      await txn.delete('pages',
+          where: 'document_id = ?', whereArgs: [document.id]);
+      for (final page in document.pages) {
+        await txn.insert('pages', {
+          'id': page.id,
+          'document_id': document.id,
+          'image_path': page.imagePath,
+          'processed_image_path': page.processedImagePath,
+          'page_number': page.pageNumber,
+          'applied_filter': page.appliedFilter.name,
+          'ocr_text': page.ocrText,
+        });
+      }
 
-    // Sync tags: delete existing associations and re-insert
-    await db.delete('document_tags', where: 'document_id = ?', whereArgs: [document.id]);
-    for (final tagId in document.tagIds) {
-      await db.insert('document_tags', {
-        'document_id': document.id,
-        'tag_id': tagId,
-      });
-    }
+      // Sync tags: delete existing associations and re-insert
+      await txn.delete('document_tags',
+          where: 'document_id = ?', whereArgs: [document.id]);
+      for (final tagId in document.tagIds) {
+        await txn.insert('document_tags', {
+          'document_id': document.id,
+          'tag_id': tagId,
+        });
+      }
+    });
   }
 
   /// Delete a document and all its associated image files from disk
@@ -399,10 +476,87 @@ class DatabaseService {
     );
   }
 
+  /// Get a folder by ID
+  static Future<Folder?> getFolder(String id) async {
+    final folders = await db.query(
+      'folders',
+      where: 'id = ?',
+      whereArgs: [id],
+    );
 
-  /// Delete a folder
+    if (folders.isEmpty) return null;
+
+    final f = folders.first;
+    return Folder(
+      id: f['id'] as String,
+      name: f['name'] as String,
+      iconName: f['icon_name'] as String?,
+      colorValue: f['color_value'] as int,
+      createdAt: DateTime.fromMillisecondsSinceEpoch(f['created_at'] as int),
+      documentCount: 0,
+      isLocked: (f['is_locked'] as int) == 1,
+    );
+  }
+
+  /// Delete a folder, safely moving all its documents to root (decrypting if locked),
+  /// and cleaning up the encryption key.
   static Future<void> deleteFolder(String id) async {
-    await db.delete('folders', where: 'id = ?', whereArgs: [id]);
+    final folder = await getFolder(id);
+    final isLocked = folder?.isLocked ?? false;
+
+    // Fetch all documents in this folder before deleting
+    final docsInFolder = await getDocumentsInFolder(id);
+
+    // If locked, decrypt all document images on disk
+    if (isLocked) {
+      for (final doc in docsInFolder) {
+        for (final page in doc.pages) {
+          try {
+            if (await EncryptionService.isFileEncrypted(page.imagePath)) {
+              await EncryptionService.decryptFile(page.imagePath, id);
+            }
+          } catch (e) {
+            debugPrint('Failed to decrypt page image on folder delete: $e');
+          }
+          if (page.processedImagePath != null) {
+            try {
+              if (await EncryptionService.isFileEncrypted(page.processedImagePath!)) {
+                await EncryptionService.decryptFile(page.processedImagePath!, id);
+              }
+            } catch (e) {
+              debugPrint('Failed to decrypt processed image on folder delete: $e');
+            }
+          }
+        }
+        if (doc.thumbnailPath != null) {
+          try {
+            if (await EncryptionService.isFileEncrypted(doc.thumbnailPath!)) {
+              await EncryptionService.decryptFile(doc.thumbnailPath!, id);
+            }
+          } catch (e) {
+            debugPrint('Failed to decrypt thumbnail on folder delete: $e');
+          }
+        }
+      }
+      // Purge key from FlutterSecureStorage
+      try {
+        await EncryptionService.deleteKeyForFolder(id);
+      } catch (e) {
+        debugPrint('Failed to delete key for folder: $e');
+      }
+    }
+
+    await db.transaction((txn) async {
+      // Move documents inside this folder to root
+      await txn.update(
+        'documents',
+        {'folder_id': null},
+        where: 'folder_id = ?',
+        whereArgs: [id],
+      );
+      // Delete the folder
+      await txn.delete('folders', where: 'id = ?', whereArgs: [id]);
+    });
   }
 
   /// Update a folder

@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 
 import '../core/exceptions/app_exceptions.dart';
 import '../models/document.dart';
+import 'encryption_service.dart';
 
 /// Service for exporting documents to DOCX format
 class DocxService {
@@ -49,7 +50,10 @@ class DocxService {
           continue;
         }
 
-        final imageBytes = await imageFile.readAsBytes();
+        final imageBytes = await EncryptionService.loadImageBytes(
+          imagePath,
+          folderId: document.folderId,
+        );
         final extension = p.extension(imagePath).replaceFirst('.', '').toLowerCase();
         final imageFileName = 'image$imageCounter.$extension';
         final rId = 'rId${imageCounter + 1}'; // rId1 is reserved for styles

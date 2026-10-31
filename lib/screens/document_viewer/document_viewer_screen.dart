@@ -14,6 +14,8 @@ import '../../providers/document_provider.dart';
 import '../../services/pdf_service.dart';
 import '../../services/docx_service.dart';
 import '../../services/export_service.dart';
+import '../../services/encryption_service.dart';
+import '../../widgets/decrypted_image.dart';
 
 import '../../services/storage_service.dart';
 import '../tags/tags_sheet.dart';
@@ -216,6 +218,16 @@ class _DocumentViewerScreenState extends ConsumerState<DocumentViewerScreen> {
       return;
     }
 
+    final filePaths = <String>[];
+    for (final p in document.pages) {
+      filePaths.add(p.imagePath);
+      if (p.processedImagePath != null) filePaths.add(p.processedImagePath!);
+    }
+    if (document.thumbnailPath != null) filePaths.add(document.thumbnailPath!);
+
+    final currentFolder = folders.where((f) => f.id == document.folderId).firstOrNull;
+    final sourceIsLocked = currentFolder?.isLocked ?? false;
+
     await showDialog(
       context: context,
       builder: (context) {
@@ -234,13 +246,31 @@ class _DocumentViewerScreenState extends ConsumerState<DocumentViewerScreen> {
                     title: Text(l10n.moveToRoot),
                     onTap: () async {
                       Navigator.pop(context);
-                      await ref.read(documentsProvider.notifier).updateDocument(
-                        document.copyWith(folderId: null),
-                      );
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(l10n.movedToRoot)),
+                      setState(() => _isProcessing = true);
+                      try {
+                        await EncryptionService.migrateDocumentFiles(
+                          filePaths: filePaths,
+                          sourceFolderId: document.folderId,
+                          sourceFolderIsLocked: sourceIsLocked,
+                          targetFolderId: null,
+                          targetFolderIsLocked: false,
                         );
+                        await ref.read(documentsProvider.notifier).updateDocument(
+                          document.copyWith(folderId: null),
+                        );
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text(l10n.movedToRoot)),
+                          );
+                        }
+                      } catch (e) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Failed to move: $e')),
+                          );
+                        }
+                      } finally {
+                        if (mounted) setState(() => _isProcessing = false);
                       }
                     },
                   );
@@ -255,14 +285,32 @@ class _DocumentViewerScreenState extends ConsumerState<DocumentViewerScreen> {
                   title: Text(folder.name),
                   onTap: () async {
                     Navigator.pop(context);
-                    await ref.read(documentsProvider.notifier).updateDocument(
-                      document.copyWith(folderId: folder.id),
-                    );
-                     if (context.mounted) {
+                    setState(() => _isProcessing = true);
+                    try {
+                      await EncryptionService.migrateDocumentFiles(
+                        filePaths: filePaths,
+                        sourceFolderId: document.folderId,
+                        sourceFolderIsLocked: sourceIsLocked,
+                        targetFolderId: folder.id,
+                        targetFolderIsLocked: folder.isLocked,
+                      );
+                      await ref.read(documentsProvider.notifier).updateDocument(
+                        document.copyWith(folderId: folder.id),
+                      );
+                      if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(content: Text(l10n.movedTo(folder.name))),
                         );
                       }
+                    } catch (e) {
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('Failed to move: $e')),
+                        );
+                      }
+                    } finally {
+                      if (mounted) setState(() => _isProcessing = false);
+                    }
                   },
                 );
               },
@@ -359,8 +407,9 @@ class _DocumentViewerScreenState extends ConsumerState<DocumentViewerScreen> {
                     // Use processed image if available, otherwise original
                     // If filter is original, processed might be null or same as original
                     final imagePath = page.processedImagePath ?? page.imagePath;
-                    final imageWidget = Image.file(
-                      File(imagePath),
+                    final imageWidget = DecryptedImage(
+                      imagePath: imagePath,
+                      folderId: document.folderId,
                       fit: BoxFit.contain,
                     );
                     

@@ -118,7 +118,7 @@ class _CameraScreenState extends ConsumerState<CameraScreen> {
                    createdAt: DateTime.now(),
                    iconName: 'folder', // Default icon
                  );
-                 await DatabaseService.insertFolder(newFolder);
+                 await ref.read(foldersProvider.notifier).addFolder(newFolder);
                  folderId = newFolderId;
                }
              }

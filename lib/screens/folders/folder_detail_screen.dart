@@ -219,18 +219,10 @@ class FolderDetailScreen extends ConsumerWidget {
           ),
           TextButton(
             onPressed: () async {
-              // TODO: Logic to move documents to root is handled in provider or manually here?
-              // The provider should handle this or we iterate docs here. 
-              // For safety, let's assume provider simply deletes row.
-              // We should update documents to remove folderId.
-              
               Navigator.pop(context); // Close dialog
               
-              // Move documents out of folder first (client-side safety)
-              // Actually, simpler to just delete folder and let files exist with dangling ID or null it.
-              // Ideally backend/service handles cascading or nulling. 
-              // Using existing provider methods:
               await ref.read(foldersProvider.notifier).deleteFolder(folderId);
+              await ref.read(documentsProvider.notifier).loadDocuments();
               
               if (context.mounted) {
                 context.pop(); // Go back to folders list

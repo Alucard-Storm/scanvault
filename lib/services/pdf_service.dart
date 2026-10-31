@@ -7,6 +7,7 @@ import 'package:printing/printing.dart';
 
 import '../core/exceptions/app_exceptions.dart';
 import '../models/document.dart';
+import 'encryption_service.dart';
 
 /// Service for exporting documents to PDF
 class PdfService {
@@ -35,7 +36,10 @@ class PdfService {
           continue;
         }
 
-        final imageBytes = await imageFile.readAsBytes();
+        final imageBytes = await EncryptionService.loadImageBytes(
+          imagePath,
+          folderId: document.folderId,
+        );
         final image = pw.MemoryImage(imageBytes);
 
         pdf.addPage(

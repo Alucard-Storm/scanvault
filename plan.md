@@ -21,7 +21,7 @@ It is designed as an actionable, trackable master checklist for engineering exec
 ```mermaid
 pie title Implementation Progress by Phase
     "Phase 0: Triage & Stability (Done)" : 6
-    "Phase 1: Vault Security & DB Integrity (Not Started)" : 6
+    "Phase 1: Vault Security & DB Integrity (Done)" : 6
     "Phase 2: Indra Multilingual OCR (Not Started)" : 8
     "Phase 3: Core Pipeline & Export Fixes (Not Started)" : 7
     "Phase 4: Privacy & Regional Differentiation (Not Started)" : 6
@@ -32,7 +32,7 @@ pie title Implementation Progress by Phase
 | Phase | Milestone | Priority | Tasks | Status |
 | :--- | :--- | :---: | :---: | :---: |
 | **Phase 0** | Triage, Test Suite, Analyzer & Platform Guards | **P0 (Immediate)** | 6 | `[DONE]` |
-| **Phase 1** | Vault Security, In-Memory Decryption & DB Integrity | **P0 (Critical)** | 6 | `[NOT STARTED]` |
+| **Phase 1** | Vault Security, In-Memory Decryption & DB Integrity | **P0 (Critical)** | 6 | `[DONE]` |
 | **Phase 2** | Indra ONNX Multilingual OCR Integration (10 Languages) | **P1 (Core)** | 8 | `[NOT STARTED]` |
 | **Phase 3** | Core Scanner Pipeline, Thumbnail & Export Remediation | **P1 (Core)** | 7 | `[NOT STARTED]` |
 | **Phase 4** | Zero-Knowledge Privacy & Regional Differentiation | **P1 (High)** | 6 | `[NOT STARTED]` |
@@ -141,20 +141,21 @@ flowchart TD
     style Decrypt fill:#c8e6c9,stroke:#2e7d32
 ```
 
-- [ ] **Task 1.1: In-Memory Streaming Decryption for Document Viewer**
-  - **Status:** `[NOT STARTED]`
+- [x] **Task 1.1: In-Memory Streaming Decryption for Document Viewer**
+  - **Status:** `[DONE]`
   - **Priority:** P0 | **Complexity:** Medium
   - **Affected Files:**
     - [`lib/screens/document_viewer/document_viewer_screen.dart:362-365`](file:///home/alucard/Project/scanvault/lib/screens/document_viewer/document_viewer_screen.dart#L362-L365)
     - [`lib/services/encryption_service.dart`](file:///home/alucard/Project/scanvault/lib/services/encryption_service.dart)
+    - [`lib/widgets/decrypted_image.dart`](file:///home/alucard/Project/scanvault/lib/widgets/decrypted_image.dart)
   - **Action Items:**
     1. Implement `EncryptionService.loadImageBytes(String path, {String? folderId})`: checks for `ENC:` header; if present, retrieves key from `FlutterSecureStorage`, decrypts in-memory, and returns `Uint8List`.
-    2. Replace `Image.file(File(imagePath))` in [`DocumentViewerScreen`](file:///home/alucard/Project/scanvault/lib/screens/document_viewer/document_viewer_screen.dart#L362) with `Image.memory(imageBytes)`.
+    2. Replace `Image.file(File(imagePath))` in [`DocumentViewerScreen`](file:///home/alucard/Project/scanvault/lib/screens/document_viewer/document_viewer_screen.dart#L362) with `DecryptedImage(imagePath: imagePath, folderId: document.folderId)`.
     3. Ensure decrypted bytes never touch permanent storage unencrypted.
   - **Verification:** Place an image in a locked folder; verify it renders smoothly in the document viewer without throwing `ImageCodecException`.
 
-- [ ] **Task 1.2: Decryption Bridge for PDF & DOCX Export Pipelines**
-  - **Status:** `[NOT STARTED]`
+- [x] **Task 1.2: Decryption Bridge for PDF & DOCX Export Pipelines**
+  - **Status:** `[DONE]`
   - **Priority:** P0 | **Complexity:** Medium
   - **Affected Files:**
     - [`lib/services/pdf_service.dart:38-39`](file:///home/alucard/Project/scanvault/lib/services/pdf_service.dart#L38-L39)
@@ -164,8 +165,8 @@ flowchart TD
     2. Update [`DocxService.generateDocx`](file:///home/alucard/Project/scanvault/lib/services/docx_service.dart#L52) to read decrypted image buffers before embedding in docx archives.
   - **Verification:** Export an encrypted document to PDF and DOCX; confirm generated files open correctly in external viewers with images intact.
 
-- [ ] **Task 1.3: Safe Document Migration Between Folders (Move / Unfolder)**
-  - **Status:** `[NOT STARTED]`
+- [x] **Task 1.3: Safe Document Migration Between Folders (Move / Unfolder)**
+  - **Status:** `[DONE]`
   - **Priority:** P0 | **Complexity:** Medium
   - **Affected Files:** [`lib/screens/document_viewer/document_viewer_screen.dart:207-240`](file:///home/alucard/Project/scanvault/lib/screens/document_viewer/document_viewer_screen.dart#L207-L240)
   - **Action Items:**
@@ -174,8 +175,8 @@ flowchart TD
     3. When moving between two locked folders: decrypt with source key, re-encrypt with destination key.
   - **Verification:** Move document between locked folder and root; confirm document remains viewable at every step with no orphaned ciphertext.
 
-- [ ] **Task 1.4: Cryptographic Key Lifecycle & Folder Deletion Cleanup**
-  - **Status:** `[NOT STARTED]`
+- [x] **Task 1.4: Cryptographic Key Lifecycle & Folder Deletion Cleanup**
+  - **Status:** `[DONE]`
   - **Priority:** P1 | **Complexity:** Low
   - **Affected Files:** [`lib/services/database_service.dart:389`](file:///home/alucard/Project/scanvault/lib/services/database_service.dart#L389)
   - **Action Items:**
@@ -183,8 +184,8 @@ flowchart TD
     2. Delete any decrypted/encrypted child images safely or move them to root decrypted before key removal.
   - **Verification:** Delete locked folder; verify key is purged from `FlutterSecureStorage` with no orphaned entries.
 
-- [ ] **Task 1.5: Enforce SQLite Foreign Keys & Cascade Constraints**
-  - **Status:** `[NOT STARTED]`
+- [x] **Task 1.5: Enforce SQLite Foreign Keys & Cascade Constraints**
+  - **Status:** `[DONE]`
   - **Priority:** P0 | **Complexity:** Low
   - **Affected Files:** [`lib/services/database_service.dart:24-30`](file:///home/alucard/Project/scanvault/lib/services/database_service.dart#L24-L30)
   - **Action Items:**
@@ -197,8 +198,8 @@ flowchart TD
     2. Verify `ON DELETE CASCADE` triggers for `pages` and `document_tags`.
   - **Verification:** Delete a document row in SQLite; verify its pages and tag links are automatically pruned.
 
-- [ ] **Task 1.6: Atomic Multi-Table Mutations (Transactions) & N+1 Query Fix**
-  - **Status:** `[NOT STARTED]`
+- [x] **Task 1.6: Atomic Multi-Table Mutations (Transactions) & N+1 Query Fix**
+  - **Status:** `[DONE]`
   - **Priority:** P1 | **Complexity:** Medium
   - **Affected Files:** [`lib/services/database_service.dart:123-165, 230-259`](file:///home/alucard/Project/scanvault/lib/services/database_service.dart#L123-L165)
   - **Action Items:**
@@ -697,7 +698,11 @@ Use this section to record implementation updates, pull requests, and commit has
 | 2026-10-31 | Phase 0 | Task 0.4 | Guarded AdService against desktop/web platform crashes & removed factoryId conflict | Antigravity | Complete |
 | 2026-10-31 | Phase 0 | Task 0.5 | Added biometric and vibration permissions to AndroidManifest.xml | Antigravity | Complete |
 | 2026-10-31 | Phase 0 | Task 0.6 | Sanitized cache deletion to clear directory contents instead of deleting folder | Antigravity | Complete |
-| *TBD* | Phase 1 | Task 1.1 | In-memory streaming decryption in viewer | — | Pending |
-| *TBD* | Phase 1 | Task 1.2 | Decryption bridge for PDF & DOCX export pipelines | — | Pending |
+| 2026-10-31 | Phase 1 | Task 1.1 | Implemented in-memory streaming decryption (DecryptedImage, EncryptionService.loadImageBytes) | Antigravity | Complete |
+| 2026-10-31 | Phase 1 | Task 1.2 | Connected in-memory decryption bridge to PdfService & DocxService export pipelines | Antigravity | Complete |
+| 2026-10-31 | Phase 1 | Task 1.3 | Built safe document migration between folders with auto disk encrypt/decrypt | Antigravity | Complete |
+| 2026-10-31 | Phase 1 | Task 1.4 | Automated cryptographic key lifecycle & folder deletion cleanup with document preservation | Antigravity | Complete |
+| 2026-10-31 | Phase 1 | Task 1.5 | Enforced SQLite PRAGMA foreign_keys = ON; in DatabaseService.initialize() | Antigravity | Complete |
+| 2026-10-31 | Phase 1 | Task 1.6 | Wrapped mutations in atomic transactions & eliminated N+1 queries with batch loading | Antigravity | Complete |
 | *TBD* | Phase 2 | Task 2.1 | Model weights download & INT8 quantization | — | Pending |
 | *TBD* | Phase 2 | Task 2.3 | Implement native Android `IndraOcrEngine.kt` | — | Pending |

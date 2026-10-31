@@ -656,6 +656,7 @@ class _FolderGridItem extends ConsumerWidget {
                   
                   if (confirm == true) {
                     await ref.read(foldersProvider.notifier).deleteFolder(folder.id);
+                    await ref.read(documentsProvider.notifier).loadDocuments();
                     if (context.mounted) Navigator.pop(context);
                   }
                 },

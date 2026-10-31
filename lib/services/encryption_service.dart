@@ -148,6 +148,86 @@ class EncryptionService {
     }
   }
 
+  /// Decrypt encrypted file bytes in-memory without modifying the file on disk
+  static Future<Uint8List> decryptBytes(Uint8List allBytes, String folderId) async {
+    try {
+      final keyString = await getKeyForFolder(folderId);
+      if (keyString == null) {
+        throw Exception('Encryption key not found for folder $folderId');
+      }
+
+      if (allBytes.length < 20 ||
+          allBytes[0] != _encryptedMagic[0] ||
+          allBytes[1] != _encryptedMagic[1] ||
+          allBytes[2] != _encryptedMagic[2] ||
+          allBytes[3] != _encryptedMagic[3]) {
+        // Not encrypted or corrupted header, return raw bytes
+        return allBytes;
+      }
+
+      final key = enc.Key.fromBase64(keyString);
+      final encrypter = enc.Encrypter(enc.AES(key));
+
+      final iv = enc.IV(Uint8List.fromList(allBytes.sublist(4, 20)));
+      final encrypted = enc.Encrypted(Uint8List.fromList(allBytes.sublist(20)));
+
+      final decrypted = encrypter.decryptBytes(encrypted, iv: iv);
+      return Uint8List.fromList(decrypted);
+    } catch (e) {
+      debugPrint('decryptBytes error: $e');
+      rethrow;
+    }
+  }
+
+  /// Load image bytes from disk; if file is encrypted and folderId is provided,
+  /// decrypts in-memory and returns the decrypted image bytes.
+  static Future<Uint8List> loadImageBytes(String filePath, {String? folderId}) async {
+    final file = File(filePath);
+    if (!await file.exists()) {
+      throw FileSystemException('File not found', filePath);
+    }
+
+    final bytes = await file.readAsBytes();
+    if (folderId != null && await isFileEncrypted(filePath)) {
+      return await decryptBytes(bytes, folderId);
+    }
+    return bytes;
+  }
+
+  /// Safely migrate document files between source and destination folders.
+  /// If moving out of a locked folder, files are decrypted on disk.
+  /// If moving into a locked folder, files are encrypted on disk.
+  /// If moving between two locked folders, files are decrypted with source key and re-encrypted with target key.
+  static Future<void> migrateDocumentFiles({
+    required List<String> filePaths,
+    String? sourceFolderId,
+    bool sourceFolderIsLocked = false,
+    String? targetFolderId,
+    bool targetFolderIsLocked = false,
+  }) async {
+    if (sourceFolderId == targetFolderId && sourceFolderIsLocked == targetFolderIsLocked) {
+      return;
+    }
+
+    // Step 1: If source was locked, decrypt all files on disk
+    if (sourceFolderIsLocked && sourceFolderId != null) {
+      for (final path in filePaths) {
+        if (await isFileEncrypted(path)) {
+          await decryptFile(path, sourceFolderId);
+        }
+      }
+    }
+
+    // Step 2: If destination is locked, encrypt all files on disk
+    if (targetFolderIsLocked && targetFolderId != null) {
+      for (final path in filePaths) {
+        if (!await isFileEncrypted(path)) {
+          await encryptFile(path, targetFolderId);
+        }
+      }
+    }
+  }
+
   /// Check if a file is encrypted (checks for magic header "ENC:")
   static Future<bool> isFileEncrypted(String filePath) async {
     try {
