@@ -16,31 +16,44 @@ class AdService {
   final Completer<void> _initCompleter = Completer<void>();
   Future<void> get ready => _initCompleter.future;
 
+  bool get isSupported => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
+
   Future<void> initialize() async {
     if (_initCompleter.isCompleted) return;
-    await MobileAds.instance.initialize();
+    if (isSupported) {
+      try {
+        await MobileAds.instance.initialize();
+      } catch (e) {
+        debugPrint('AdService: Failed to initialize MobileAds: $e');
+      }
+    }
     _initCompleter.complete();
   }
 
   String get nativeAdUnitId {
-    if (Platform.isAndroid) {
+    if (!kIsWeb && Platform.isAndroid) {
       if (kDebugMode) {
         return 'ca-app-pub-3940256099942544/2247696110'; // Test ID
       } else {
         return 'ca-app-pub-2538803092410782/7829243615'; // Real ID
       }
+    } else if (!kIsWeb && Platform.isIOS) {
+      return 'ca-app-pub-3940256099942544/3986624511'; // iOS Test ID
     } else {
-      throw UnsupportedError('Unsupported platform');
+      return '';
     }
   }
 
-  NativeAd loadNativeAd({
+  NativeAd? loadNativeAd({
     required Function(Ad ad) onAdLoaded,
     required Function(Ad ad, LoadAdError error) onAdFailedToLoad,
   }) {
+    if (!isSupported || nativeAdUnitId.isEmpty) {
+      return null;
+    }
+
     return NativeAd(
       adUnitId: nativeAdUnitId,
-      factoryId: 'listTile', // Ensure this matches the factory ID in native platform code if custom, or use default template
       request: const AdRequest(),
       listener: NativeAdListener(
         onAdLoaded: onAdLoaded,

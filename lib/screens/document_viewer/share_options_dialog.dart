@@ -52,10 +52,14 @@ class _ShareOptionsDialogState extends State<ShareOptionsDialog> {
             RadioGroup<ExportFormat>(
               groupValue: _exportFormat,
               onChanged: (value) {
-                if (value != null) setState(() {
-                  _exportFormat = value;
-                  if (_exportFormat == ExportFormat.image) _includeOcrText = false;
-                });
+                if (value != null) {
+                  setState(() {
+                    _exportFormat = value;
+                    if (_exportFormat == ExportFormat.image) {
+                      _includeOcrText = false;
+                    }
+                  });
+                }
               },
               child: Column(
                 children: [

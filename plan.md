@@ -20,7 +20,7 @@ It is designed as an actionable, trackable master checklist for engineering exec
 
 ```mermaid
 pie title Implementation Progress by Phase
-    "Phase 0: Triage & Stability (Not Started)" : 6
+    "Phase 0: Triage & Stability (Done)" : 6
     "Phase 1: Vault Security & DB Integrity (Not Started)" : 6
     "Phase 2: Indra Multilingual OCR (Not Started)" : 8
     "Phase 3: Core Pipeline & Export Fixes (Not Started)" : 7
@@ -31,7 +31,7 @@ pie title Implementation Progress by Phase
 
 | Phase | Milestone | Priority | Tasks | Status |
 | :--- | :--- | :---: | :---: | :---: |
-| **Phase 0** | Triage, Test Suite, Analyzer & Platform Guards | **P0 (Immediate)** | 6 | `[NOT STARTED]` |
+| **Phase 0** | Triage, Test Suite, Analyzer & Platform Guards | **P0 (Immediate)** | 6 | `[DONE]` |
 | **Phase 1** | Vault Security, In-Memory Decryption & DB Integrity | **P0 (Critical)** | 6 | `[NOT STARTED]` |
 | **Phase 2** | Indra ONNX Multilingual OCR Integration (10 Languages) | **P1 (Core)** | 8 | `[NOT STARTED]` |
 | **Phase 3** | Core Scanner Pipeline, Thumbnail & Export Remediation | **P1 (Core)** | 7 | `[NOT STARTED]` |
@@ -66,8 +66,8 @@ pie title Implementation Progress by Phase
 ### Phase 0: Triage, Compilation, Testing & Platform Guards (Day 1)
 **Goal:** Fix failing unit tests, eliminate compiler and analyzer warnings, protect unsupported platforms from startup crashes, and establish baseline hygiene.
 
-- [ ] **Task 0.1: Repair Test Suite Harness (`widget_test.dart`)**
-  - **Status:** `[NOT STARTED]`
+- [x] **Task 0.1: Repair Test Suite Harness (`widget_test.dart`)**
+  - **Status:** `[DONE]`
   - **Priority:** P0 | **Complexity:** Low
   - **Affected Files:** [`test/widget_test.dart`](file:///home/alucard/Project/scanvault/test/widget_test.dart)
   - **Action Items:**
@@ -76,8 +76,8 @@ pie title Implementation Progress by Phase
     3. Initialize mock values for `SharedPreferences` and Flutter bindings.
   - **Verification:** Run `flutter test` and confirm 100% pass with 0 failures.
 
-- [ ] **Task 0.2: Resolve Static Analyzer Warnings (`flutter analyze`)**
-  - **Status:** `[NOT STARTED]`
+- [x] **Task 0.2: Resolve Static Analyzer Warnings (`flutter analyze`)**
+  - **Status:** `[DONE]`
   - **Priority:** P0 | **Complexity:** Low
   - **Affected Files:**
     - [`lib/services/database_service.dart:266-272`](file:///home/alucard/Project/scanvault/lib/services/database_service.dart#L266-L272)
@@ -87,8 +87,8 @@ pie title Implementation Progress by Phase
     2. Enclose conditional statement in [`share_options_dialog.dart`](file:///home/alucard/Project/scanvault/lib/screens/document_viewer/share_options_dialog.dart#L55) with curly braces `{}`.
   - **Verification:** Run `flutter analyze` and confirm `0 issues found!`.
 
-- [ ] **Task 0.3: Fix iOS Permission Crash Hazards (`Info.plist`)**
-  - **Status:** `[NOT STARTED]`
+- [x] **Task 0.3: Fix iOS Permission Crash Hazards (`Info.plist`)**
+  - **Status:** `[DONE]`
   - **Priority:** P0 | **Complexity:** Low
   - **Affected Files:** [`ios/Runner/Info.plist`](file:///home/alucard/Project/scanvault/ios/Runner/Info.plist)
   - **Action Items:**
@@ -97,8 +97,8 @@ pie title Implementation Progress by Phase
     3. Add `NSFaceIDUsageDescription` ("ScanVault requires Face ID / Touch ID to unlock protected folders").
   - **Verification:** Inspect `Info.plist` XML structure; verify iOS builds and launches without `SIGABRT`.
 
-- [ ] **Task 0.4: Guard Startup Services Against Web & Desktop Crashes**
-  - **Status:** `[NOT STARTED]`
+- [x] **Task 0.4: Guard Startup Services Against Web & Desktop Crashes**
+  - **Status:** `[DONE]`
   - **Priority:** P0 | **Complexity:** Low
   - **Affected Files:**
     - [`lib/services/ad_service.dart:26-34`](file:///home/alucard/Project/scanvault/lib/services/ad_service.dart#L26-L34)
@@ -108,8 +108,8 @@ pie title Implementation Progress by Phase
     2. Ensure `nativeAdUnitId` returns empty string instead of throwing `UnsupportedError` on desktop/web targets.
   - **Verification:** App successfully launches in Linux/macOS/Web debugging modes without throwing unhandled platform errors.
 
-- [ ] **Task 0.5: Fix Android Manifest Permissions & SDK Config**
-  - **Status:** `[NOT STARTED]`
+- [x] **Task 0.5: Fix Android Manifest Permissions & SDK Config**
+  - **Status:** `[DONE]`
   - **Priority:** P0 | **Complexity:** Low
   - **Affected Files:** [`android/app/src/main/AndroidManifest.xml`](file:///home/alucard/Project/scanvault/android/app/src/main/AndroidManifest.xml)
   - **Action Items:**
@@ -117,8 +117,8 @@ pie title Implementation Progress by Phase
     2. Retain camera and vibration permissions.
   - **Verification:** Check Android manifest merging in build logs.
 
-- [ ] **Task 0.6: Sanitize Temporary Cache Deletion Defect**
-  - **Status:** `[NOT STARTED]`
+- [x] **Task 0.6: Sanitize Temporary Cache Deletion Defect**
+  - **Status:** `[DONE]`
   - **Priority:** P0 | **Complexity:** Low
   - **Affected Files:** [`lib/screens/settings/settings_screen.dart:264`](file:///home/alucard/Project/scanvault/lib/screens/settings/settings_screen.dart#L264)
   - **Action Items:**
@@ -691,8 +691,13 @@ Use this section to record implementation updates, pull requests, and commit has
 | Date | Phase | Task ID | Description | Contributor / Agent | Status |
 | :---: | :---: | :---: | :--- | :---: | :---: |
 | 2026-10-31 | — | — | Master implementation plan created (`plan.md`) | Antigravity | Baseline |
-| *TBD* | Phase 0 | Task 0.1 | Test suite fix (`widget_test.dart`) | — | Pending |
-| *TBD* | Phase 0 | Task 0.2 | Resolve analyzer warnings | — | Pending |
+| 2026-10-31 | Phase 0 | Task 0.1 | Test suite fix with ProviderScope mock harness (`widget_test.dart`) | Antigravity | Complete |
+| 2026-10-31 | Phase 0 | Task 0.2 | Resolved all static analyzer warnings (`database_service.dart`, `share_options_dialog.dart`) | Antigravity | Complete |
+| 2026-10-31 | Phase 0 | Task 0.3 | Added missing iOS permissions (`NSCameraUsageDescription`, `NSPhotoLibraryUsageDescription`, `NSFaceIDUsageDescription`) | Antigravity | Complete |
+| 2026-10-31 | Phase 0 | Task 0.4 | Guarded AdService against desktop/web platform crashes & removed factoryId conflict | Antigravity | Complete |
+| 2026-10-31 | Phase 0 | Task 0.5 | Added biometric and vibration permissions to AndroidManifest.xml | Antigravity | Complete |
+| 2026-10-31 | Phase 0 | Task 0.6 | Sanitized cache deletion to clear directory contents instead of deleting folder | Antigravity | Complete |
 | *TBD* | Phase 1 | Task 1.1 | In-memory streaming decryption in viewer | — | Pending |
+| *TBD* | Phase 1 | Task 1.2 | Decryption bridge for PDF & DOCX export pipelines | — | Pending |
 | *TBD* | Phase 2 | Task 2.1 | Model weights download & INT8 quantization | — | Pending |
 | *TBD* | Phase 2 | Task 2.3 | Implement native Android `IndraOcrEngine.kt` | — | Pending |

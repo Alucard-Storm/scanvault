@@ -263,13 +263,28 @@ class DatabaseService {
     final doc = await getDocument(id);
     if (doc != null) {
       for (final page in doc.pages) {
-        await File(page.imagePath).delete().catchError((_) {});
+        try {
+          final imgFile = File(page.imagePath);
+          if (await imgFile.exists()) {
+            await imgFile.delete();
+          }
+        } catch (_) {}
         if (page.processedImagePath != null) {
-          await File(page.processedImagePath!).delete().catchError((_) {});
+          try {
+            final procFile = File(page.processedImagePath!);
+            if (await procFile.exists()) {
+              await procFile.delete();
+            }
+          } catch (_) {}
         }
       }
       if (doc.thumbnailPath != null) {
-        await File(doc.thumbnailPath!).delete().catchError((_) {});
+        try {
+          final thumbFile = File(doc.thumbnailPath!);
+          if (await thumbFile.exists()) {
+            await thumbFile.delete();
+          }
+        } catch (_) {}
       }
     }
     await db.delete('documents', where: 'id = ?', whereArgs: [id]);

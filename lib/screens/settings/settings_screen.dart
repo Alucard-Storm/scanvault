@@ -34,17 +34,30 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     await AdService().ready;
     if (!mounted) return;
 
-    _nativeAd = AdService().loadNativeAd(
+    final ad = AdService().loadNativeAd(
       onAdLoaded: (ad) {
-        setState(() {
-          _nativeAdIsLoaded = true;
-        });
+        if (mounted) {
+          setState(() {
+            _nativeAdIsLoaded = true;
+          });
+        }
       },
       onAdFailedToLoad: (ad, error) {
         ad.dispose();
+        if (mounted) {
+          setState(() {
+            _nativeAdIsLoaded = false;
+            _nativeAd = null;
+          });
+        }
         debugPrint('Ad load failed (code=${error.code} message=${error.message})');
       },
-    )..load();
+    );
+
+    if (ad != null) {
+      _nativeAd = ad;
+      ad.load();
+    }
   }
 
   @override
@@ -165,27 +178,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               width: double.infinity,
               padding: const EdgeInsets.all(8.0),
               child: AdWidget(ad: _nativeAd!),
-            )
-          else
-            Container(
-              height: 100,
-              width: double.infinity,
-              margin: const EdgeInsets.all(8.0),
-              decoration: BoxDecoration(
-                color: Theme.of(context).cardColor,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: Colors.grey.withValues(alpha: 0.2)),
-              ),
-              child: const Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    CircularProgressIndicator(),
-                    SizedBox(height: 8),
-                    Text('Loading Ad...'),
-                  ],
-                ),
-              ),
             ),
         ],
       ),
@@ -261,7 +253,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     try {
       final tempDir = await getTemporaryDirectory();
       if (await tempDir.exists()) {
-        await tempDir.delete(recursive: true);
+        final entities = tempDir.listSync(recursive: false);
+        for (final entity in entities) {
+          try {
+            await entity.delete(recursive: true);
+          } catch (_) {}
+        }
         if (context.mounted) {
            ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(l10n.cacheCleared)),

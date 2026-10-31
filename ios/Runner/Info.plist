@@ -47,5 +47,11 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>ScanVault requires camera access to scan documents.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>ScanVault requires photo library access to import images.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>ScanVault requires Face ID / Touch ID to unlock protected folders.</string>
 </dict>
 </plist>
