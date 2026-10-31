@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -8,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../models/document.dart';
 import '../../models/folder.dart';
 import '../../providers/document_provider.dart';
+import '../../widgets/decrypted_image.dart';
 import '../../services/auth_service.dart';
 import '../../l10n/app_localizations.dart';
 
@@ -247,23 +246,22 @@ class _DocumentListItem extends StatelessWidget {
     final dateFormat = DateFormat.yMMMd().add_jm();
 
     return ListTile(
-      leading: Container(
-        width: 50,
-        height: 50,
-        decoration: BoxDecoration(
-          color: theme.colorScheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(8),
-          image: document.thumbnailPath != null
-              ? DecorationImage(
-                  image: FileImage(File(document.thumbnailPath!))
-                      as ImageProvider,
+      leading: ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: SizedBox(
+          width: 50,
+          height: 50,
+          child: document.thumbnailPath != null
+              ? DecryptedImage(
+                  imagePath: document.thumbnailPath!,
+                  folderId: document.folderId,
                   fit: BoxFit.cover,
                 )
-              : null,
+              : Container(
+                  color: theme.colorScheme.surfaceContainerHighest,
+                  child: Icon(Icons.description, color: theme.colorScheme.primary),
+                ),
         ),
-        child: document.thumbnailPath == null
-            ? Icon(Icons.description, color: theme.colorScheme.primary)
-            : null,
       ),
       title: Text(
         document.name,

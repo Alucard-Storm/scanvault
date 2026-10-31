@@ -34,7 +34,7 @@ pie title Implementation Progress by Phase
 | **Phase 0** | Triage, Test Suite, Analyzer & Platform Guards | **P0 (Immediate)** | 6 | `[DONE]` |
 | **Phase 1** | Vault Security, In-Memory Decryption & DB Integrity | **P0 (Critical)** | 6 | `[DONE]` |
 | **Phase 2** | Indra ONNX Multilingual OCR Integration (10 Languages) | **P1 (Core)** | 8 | `[DONE]` |
-| **Phase 3** | Core Scanner Pipeline, Thumbnail & Export Remediation | **P1 (Core)** | 7 | `[NOT STARTED]` |
+| **Phase 3** | Core Scanner Pipeline, Thumbnail & Export Remediation | **P1 (Core)** | 7 | `[DONE]` |
 | **Phase 4** | Zero-Knowledge Privacy & Regional Differentiation | **P1 (High)** | 6 | `[NOT STARTED]` |
 | **Phase 5** | Indian Business Intelligence & AirVault P2P Transfer | **P2 (Strategic)** | 6 | `[NOT STARTED]` |
 | **Phase 6** | On-Device Edge AI, QoL Delight & System Polish | **P3 (Advanced)** | 7 | `[NOT STARTED]` |
@@ -333,8 +333,8 @@ sequenceDiagram
 ### Phase 3: Core Scanner & Export Pipeline Remediation (Week 2)
 **Goal:** Fix crashes in PDF and DOCX export pipelines, resolve aspect ratio distortions, eliminate main-isolate UI freezing during image filtering, generate true thumbnails, and add missing document editing actions.
 
-- [ ] **Task 3.1: Unicode Google Noto Sans Font Integration in `PdfService`**
-  - **Status:** `[NOT STARTED]`
+- [x] **Task 3.1: Unicode Google Noto Sans Font Integration in `PdfService`**
+  - **Status:** `[DONE]`
   - **Priority:** P0 | **Complexity:** Medium
   - **Affected Files:**
     - [`lib/services/pdf_service.dart:60-75, 112-132`](file:///home/alucard/Project/scanvault/lib/services/pdf_service.dart#L60-L75)
@@ -345,8 +345,8 @@ sequenceDiagram
     3. Handle empty pages exception by checking `imagePaths.isNotEmpty || includeOcrText`.
   - **Verification:** Export a Hindi or Tamil scanned document with OCR text to PDF; verify PDF compiles without font character exceptions.
 
-- [ ] **Task 3.2: Fix DOCX Unicode Encoding (`codeUnits` Bug) & Empty Page Bounds**
-  - **Status:** `[NOT STARTED]`
+- [x] **Task 3.2: Fix DOCX Unicode Encoding (`codeUnits` Bug) & Empty Page Bounds**
+  - **Status:** `[DONE]`
   - **Priority:** P0 | **Complexity:** Low
   - **Affected Files:** [`lib/services/docx_service.dart:80, 92, 100, 297, 308, 339`](file:///home/alucard/Project/scanvault/lib/services/docx_service.dart#L80)
   - **Action Items:**
@@ -354,8 +354,8 @@ sequenceDiagram
     2. Add guard for `exportedIndices.isEmpty` before evaluating `exportedIndices.last`.
   - **Verification:** Export a document with Indic script to DOCX; open in Microsoft Word / LibreOffice; verify Indian characters are crisp and corruption-free.
 
-- [ ] **Task 3.3: Fix DOCX Fixed 4:3 Landscape Aspect Ratio Distortion**
-  - **Status:** `[NOT STARTED]`
+- [x] **Task 3.3: Fix DOCX Fixed 4:3 Landscape Aspect Ratio Distortion**
+  - **Status:** `[DONE]`
   - **Priority:** P1 | **Complexity:** Medium
   - **Affected Files:** [`lib/services/docx_service.dart:183-184`](file:///home/alucard/Project/scanvault/lib/services/docx_service.dart#L183-L184)
   - **Action Items:**
@@ -363,8 +363,8 @@ sequenceDiagram
     2. Calculate dynamic EMU dimensions (English Metric Units) preserving the true aspect ratio (portrait vs landscape) within max printable A4 bounds (max width ~5,400,000 EMU, max height ~7,500,000 EMU).
   - **Verification:** Export a portrait A4 scan to DOCX; verify the image is not squashed or stretched.
 
-- [ ] **Task 3.4: Offload Image Filtering to Background Isolate (`FilterService`)**
-  - **Status:** `[NOT STARTED]`
+- [x] **Task 3.4: Offload Image Filtering to Background Isolate (`FilterService`)**
+  - **Status:** `[DONE]`
   - **Priority:** P1 | **Complexity:** Medium
   - **Affected Files:**
     - [`lib/services/filter_service.dart:11-26, 70-95`](file:///home/alucard/Project/scanvault/lib/services/filter_service.dart#L11-L26)
@@ -374,8 +374,8 @@ sequenceDiagram
     2. Move thumbnail preview generation in `generatePreviews` into a background isolate.
   - **Verification:** Select filters on a 12MP camera image; UI remains at 60 fps with zero frame drops or ANRs.
 
-- [ ] **Task 3.5: Real Thumbnail Generation on Scan Capture**
-  - **Status:** `[NOT STARTED]`
+- [x] **Task 3.5: Real Thumbnail Generation on Scan Capture**
+  - **Status:** `[DONE]`
   - **Priority:** P1 | **Complexity:** Low
   - **Affected Files:**
     - [`lib/screens/camera/camera_screen.dart:160`](file:///home/alucard/Project/scanvault/lib/screens/camera/camera_screen.dart#L160)
@@ -386,8 +386,8 @@ sequenceDiagram
     3. Update [`HomeScreen`](file:///home/alucard/Project/scanvault/lib/screens/home/home_screen.dart) and grid views to load `thumbnailPath` instead of full 12-48MP raw image files.
   - **Verification:** Open home screen with 50 scanned documents; observe instant grid scrolling and memory usage drop from >300 MB to <50 MB.
 
-- [ ] **Task 3.6: Single-Page Deletion & Page Reordering in Document Viewer**
-  - **Status:** `[NOT STARTED]`
+- [x] **Task 3.6: Single-Page Deletion & Page Reordering in Document Viewer**
+  - **Status:** `[DONE]`
   - **Priority:** P1 | **Complexity:** Medium
   - **Affected Files:** [`lib/screens/document_viewer/document_viewer_screen.dart`](file:///home/alucard/Project/scanvault/lib/screens/document_viewer/document_viewer_screen.dart)
   - **Action Items:**
@@ -395,8 +395,8 @@ sequenceDiagram
     2. Add "Reorder Pages" bottom sheet modal using `ReorderableListView`.
   - **Verification:** Scan 3 pages; delete page 2; verify page 3 becomes page 2 without breaking document integrity.
 
-- [ ] **Task 3.7: Connect Custom Storage Directory Preference**
-  - **Status:** `[NOT STARTED]`
+- [x] **Task 3.7: Connect Custom Storage Directory Preference**
+  - **Status:** `[DONE]`
   - **Priority:** P1 | **Complexity:** Low
   - **Affected Files:** [`lib/screens/camera/camera_screen.dart:133`](file:///home/alucard/Project/scanvault/lib/screens/camera/camera_screen.dart#L133)
   - **Action Items:**

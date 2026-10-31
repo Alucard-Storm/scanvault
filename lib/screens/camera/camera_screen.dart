@@ -5,9 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_mlkit_document_scanner/google_mlkit_document_scanner.dart';
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../core/utils/image_utils.dart';
 import '../../models/document.dart';
 import '../../models/folder.dart'; // Import Folder
 import '../../providers/document_provider.dart';
@@ -15,6 +15,7 @@ import '../../services/database_service.dart'; // Import DatabaseService
 import '../../services/ocr_service.dart'; // Import OcrService
 import '../../services/smart_naming_service.dart'; // Import SmartNamingService
 import '../../services/encryption_service.dart';
+import '../../services/storage_service.dart';
 import '../../l10n/app_localizations.dart';
 
 /// Camera screen using google_mlkit_document_scanner
@@ -129,9 +130,8 @@ class _CameraScreenState extends ConsumerState<CameraScreen> {
         }
       }
 
-      // Get persistent directory
-      final appDir = await getApplicationDocumentsDirectory();
-      final vaultDir = Directory(p.join(appDir.path, 'ScanVault'));
+      // Get persistent storage directory (respects custom user preference)
+      final vaultDir = await ref.read(storageServiceProvider).getStorageDirectory();
       if (!await vaultDir.exists()) {
         await vaultDir.create(recursive: true);
       }
@@ -156,8 +156,19 @@ class _CameraScreenState extends ConsumerState<CameraScreen> {
         
         await sourceFile.copy(newPath);
         
-        // Use the first page as thumbnail
-        if (i == 0) thumbnailPath = newPath;
+        // Generate real 256x256 thumbnail for the first page
+        if (i == 0) {
+          try {
+            final pageBytes = await sourceFile.readAsBytes();
+            final thumbBytes = await ImageUtils.generateThumbnail(pageBytes, size: 256);
+            final thumbPath = p.join(vaultDir.path, '${documentId}_thumb.jpg');
+            await File(thumbPath).writeAsBytes(thumbBytes, flush: true);
+            thumbnailPath = thumbPath;
+          } catch (e) {
+            debugPrint('Failed to generate thumbnail: $e');
+            thumbnailPath = newPath;
+          }
+        }
 
         pages.add(ScannedPage(
           id: pageId,
@@ -191,8 +202,11 @@ class _CameraScreenState extends ConsumerState<CameraScreen> {
         final folder = folders.where((f) => f.id == folderId).firstOrNull;
         
         if (folder?.isLocked == true) {
-          // Encrypt all page images
+          // Encrypt all page images and thumbnail
           final filePaths = pages.map((p) => p.imagePath).toList();
+          if (thumbnailPath != null && !filePaths.contains(thumbnailPath)) {
+            filePaths.add(thumbnailPath);
+          }
           try {
             await EncryptionService.encryptFiles(filePaths, folderId);
           } catch (e) {

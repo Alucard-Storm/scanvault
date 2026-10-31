@@ -13,6 +13,39 @@ import 'encryption_service.dart';
 class PdfService {
   PdfService._();
 
+  /// Helper to get Unicode theme with multi-script Indian font fallbacks
+  static Future<pw.ThemeData?> _getUnicodeTheme() async {
+    try {
+      final baseFont = await PdfGoogleFonts.notoSansRegular();
+      final boldFont = await PdfGoogleFonts.notoSansBold();
+      final devanagariFont = await PdfGoogleFonts.notoSansDevanagariRegular();
+      final bengaliFont = await PdfGoogleFonts.notoSansBengaliRegular();
+      final tamilFont = await PdfGoogleFonts.notoSansTamilRegular();
+      final teluguFont = await PdfGoogleFonts.notoSansTeluguRegular();
+      final gujaratiFont = await PdfGoogleFonts.notoSansGujaratiRegular();
+      final kannadaFont = await PdfGoogleFonts.notoSansKannadaRegular();
+      final malayalamFont = await PdfGoogleFonts.notoSansMalayalamRegular();
+      final gurmukhiFont = await PdfGoogleFonts.notoSansGurmukhiRegular();
+
+      return pw.ThemeData.withFont(
+        base: baseFont,
+        bold: boldFont,
+        fontFallback: [
+          devanagariFont,
+          bengaliFont,
+          tamilFont,
+          teluguFont,
+          gujaratiFont,
+          kannadaFont,
+          malayalamFont,
+          gurmukhiFont,
+        ],
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Generate PDF from scanned pages
   static Future<String> generatePdf(
     Document document, {
@@ -20,7 +53,8 @@ class PdfService {
     List<int>? selectedPageIndices,
   }) async {
     try {
-      final pdf = pw.Document();
+      final theme = await _getUnicodeTheme();
+      final pdf = pw.Document(theme: theme);
 
       for (int i = 0; i < document.pages.length; i++) {
         if (selectedPageIndices != null && !selectedPageIndices.contains(i)) {
@@ -79,6 +113,11 @@ class PdfService {
         );
       }
 
+      // Ensure at least one page was generated
+      if (pdf.document.pdfPageList.pages.isEmpty) {
+        throw ExportException('No valid pages found to export to PDF');
+      }
+
       // Save PDF to file
       final outputDir = await getApplicationDocumentsDirectory();
       final fileName = '${document.name.replaceAll(RegExp(r'[^\w\s-]'), '')}_${DateTime.now().millisecondsSinceEpoch}.pdf';
@@ -105,7 +144,8 @@ class PdfService {
     String title,
   ) async {
     try {
-      final pdf = pw.Document();
+      final theme = await _getUnicodeTheme();
+      final pdf = pw.Document(theme: theme);
 
       pdf.addPage(
         pw.MultiPage(

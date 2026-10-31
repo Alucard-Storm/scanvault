@@ -1,6 +1,7 @@
+import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 import 'package:archive/archive.dart';
+import 'package:image/image.dart' as img;
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 
@@ -70,8 +71,18 @@ class DocxService {
         // Add page heading
         contentParts.add(_createHeading('Page ${page.pageNumber}'));
         
+        // Decode image dimensions to dynamically preserve aspect ratio in EMU units
+        final decodedImage = img.decodeImage(imageBytes);
+        final imgWidth = decodedImage?.width;
+        final imgHeight = decodedImage?.height;
+
         // Add image
-        contentParts.add(_createImageParagraph(rId, extension));
+        contentParts.add(_createImageParagraph(
+          rId,
+          extension,
+          imgWidth: imgWidth,
+          imgHeight: imgHeight,
+        ));
         
         // Add OCR text if available and requested
         if (includeOcrText && page.ocrText != null && page.ocrText!.isNotEmpty) {
@@ -81,27 +92,33 @@ class DocxService {
         }
         
         // Add page break (except for last exported page)
-        if (i != exportedIndices.last) {
+        if (exportedIndices.isNotEmpty && i != exportedIndices.last) {
           contentParts.add(_createPageBreak());
         }
         
         imageCounter++;
       }
 
-      // Build document.xml
+      if (imageFiles.isEmpty && contentParts.isEmpty) {
+        throw ExportException('No valid pages found to export to DOCX', null);
+      }
+
+      // Build document.xml with UTF-8 encoding (avoids codeUnits Unicode truncation)
       final documentXml = _buildDocumentXml(document.name, contentParts.join('\n'));
+      final documentXmlBytes = utf8.encode(documentXml);
       archive.addFile(ArchiveFile(
         'word/document.xml',
-        documentXml.length,
-        Uint8List.fromList(documentXml.codeUnits),
+        documentXmlBytes.length,
+        documentXmlBytes,
       ));
 
-      // Build document.xml.rels
+      // Build document.xml.rels with UTF-8 encoding
       final relsXml = _buildDocumentRels(imageRelationships);
+      final relsXmlBytes = utf8.encode(relsXml);
       archive.addFile(ArchiveFile(
         'word/_rels/document.xml.rels',
-        relsXml.length,
-        Uint8List.fromList(relsXml.codeUnits),
+        relsXmlBytes.length,
+        relsXmlBytes,
       ));
 
       // Add images
@@ -181,11 +198,29 @@ class DocxService {
     </w:p>''';
   }
 
-  static String _createImageParagraph(String rId, String extension) {
-    // Image dimensions (EMU units: 1 inch = 914400 EMU)
-    // Using A4-ish width (about 6 inches) for good display
-    const width = 5486400; // ~6 inches
-    const height = 4114800; // ~4.5 inches (maintains rough aspect ratio)
+  static String _createImageParagraph(
+    String rId,
+    String extension, {
+    int? imgWidth,
+    int? imgHeight,
+  }) {
+    // Dynamic EMU units (1 inch = 914,400 EMU)
+    // Printable bounds on portrait A4: max ~5.9 inches width, ~8.0 inches height
+    int width = 5400000;
+    int height = 7200000;
+
+    if (imgWidth != null && imgHeight != null && imgWidth > 0 && imgHeight > 0) {
+      final double aspect = imgWidth / imgHeight;
+      const double maxW = 5400000.0;
+      const double maxH = 7200000.0;
+      if (aspect >= maxW / maxH) {
+        width = maxW.toInt();
+        height = (maxW / aspect).round();
+      } else {
+        height = maxH.toInt();
+        width = (maxH * aspect).round();
+      }
+    }
     
     return '''
     <w:p>
@@ -295,10 +330,11 @@ $imageRels
     <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
     <Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>
 </Types>''';
+    final contentTypesBytes = utf8.encode(contentTypes);
     archive.addFile(ArchiveFile(
       '[Content_Types].xml',
-      contentTypes.length,
-      Uint8List.fromList(contentTypes.codeUnits),
+      contentTypesBytes.length,
+      contentTypesBytes,
     ));
 
     // _rels/.rels
@@ -306,10 +342,11 @@ $imageRels
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
     <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
 </Relationships>''';
+    final rootRelsBytes = utf8.encode(rootRels);
     archive.addFile(ArchiveFile(
       '_rels/.rels',
-      rootRels.length,
-      Uint8List.fromList(rootRels.codeUnits),
+      rootRelsBytes.length,
+      rootRelsBytes,
     ));
 
     // word/styles.xml (minimal styles)
@@ -337,10 +374,11 @@ $imageRels
         </w:rPr>
     </w:style>
 </w:styles>''';
+    final stylesBytes = utf8.encode(styles);
     archive.addFile(ArchiveFile(
       'word/styles.xml',
-      styles.length,
-      Uint8List.fromList(styles.codeUnits),
+      stylesBytes.length,
+      stylesBytes,
     ));
   }
 

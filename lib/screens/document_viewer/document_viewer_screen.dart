@@ -327,6 +327,191 @@ class _DocumentViewerScreenState extends ConsumerState<DocumentViewerScreen> {
     );
   }
 
+  void _deleteCurrentPage(Document document) async {
+    final l10n = AppLocalizations.of(context)!;
+    if (document.pages.length <= 1) {
+      _deleteDocument(document);
+      return;
+    }
+
+    final pageIndex = _currentPageIndex;
+    final page = document.pages[pageIndex];
+
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Delete Page ${pageIndex + 1}?'),
+        content: const Text('Are you sure you want to delete this page? This cannot be undone.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(l10n.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
+            child: Text(l10n.delete),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm != true || !mounted) return;
+
+    setState(() => _isProcessing = true);
+    try {
+      final imageFile = File(page.imagePath);
+      if (await imageFile.exists()) {
+        try { await imageFile.delete(); } catch (_) {}
+      }
+      if (page.processedImagePath != null) {
+        final processedFile = File(page.processedImagePath!);
+        if (await processedFile.exists()) {
+          try { await processedFile.delete(); } catch (_) {}
+        }
+      }
+
+      final remainingPages = <ScannedPage>[];
+      int newPageNum = 1;
+      for (int i = 0; i < document.pages.length; i++) {
+        if (i == pageIndex) continue;
+        remainingPages.add(document.pages[i].copyWith(pageNumber: newPageNum++));
+      }
+
+      String? newThumbnail = document.thumbnailPath;
+      if (document.thumbnailPath == page.imagePath || document.thumbnailPath == page.processedImagePath) {
+        newThumbnail = remainingPages.first.processedImagePath ?? remainingPages.first.imagePath;
+      }
+
+      final aggregatedOcr = remainingPages
+          .where((p) => p.ocrText != null && p.ocrText!.trim().isNotEmpty)
+          .map((p) => p.ocrText!.trim())
+          .join('\n\n');
+
+      final updatedDoc = document.copyWith(
+        pages: remainingPages,
+        thumbnailPath: newThumbnail,
+        ocrText: aggregatedOcr.isNotEmpty ? aggregatedOcr : null,
+      );
+
+      await ref.read(documentsProvider.notifier).updateDocument(updatedDoc);
+
+      if (mounted) {
+        final nextIndex = pageIndex >= remainingPages.length ? remainingPages.length - 1 : pageIndex;
+        setState(() {
+          _currentPageIndex = nextIndex;
+          _isProcessing = false;
+        });
+        if (_pageController.hasClients) {
+          _pageController.jumpToPage(nextIndex);
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Page deleted')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isProcessing = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to delete page: $e')),
+        );
+      }
+    }
+  }
+
+  void _showReorderPagesModal(Document document) {
+    if (document.pages.length <= 1) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Document must have at least 2 pages to reorder')),
+      );
+      return;
+    }
+
+    final pages = List<ScannedPage>.from(document.pages);
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            final theme = Theme.of(context);
+            return SafeArea(
+              child: SizedBox(
+                height: MediaQuery.of(context).size.height * 0.7,
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text('Reorder Pages', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+                          TextButton(
+                            onPressed: () async {
+                              Navigator.pop(sheetContext);
+                              final renumbered = <ScannedPage>[];
+                              for (int i = 0; i < pages.length; i++) {
+                                renumbered.add(pages[i].copyWith(pageNumber: i + 1));
+                              }
+                              final updatedDoc = document.copyWith(pages: renumbered);
+                              await ref.read(documentsProvider.notifier).updateDocument(updatedDoc);
+                            },
+                            child: const Text('Done'),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Divider(height: 1),
+                    Expanded(
+                      child: ReorderableListView.builder(
+                        itemCount: pages.length,
+                        // ignore: deprecated_member_use
+                        onReorder: (oldIndex, newIndex) {
+                          setModalState(() {
+                            if (oldIndex < newIndex) {
+                              newIndex -= 1;
+                            }
+                            final item = pages.removeAt(oldIndex);
+                            pages.insert(newIndex, item);
+                          });
+                        },
+                        itemBuilder: (context, index) {
+                          final page = pages[index];
+                          final imgPath = page.processedImagePath ?? page.imagePath;
+                          return ListTile(
+                            key: ValueKey(page.id),
+                            leading: ClipRRect(
+                              borderRadius: BorderRadius.circular(6),
+                              child: SizedBox(
+                                width: 44,
+                                height: 44,
+                                child: DecryptedImage(
+                                  imagePath: imgPath,
+                                  folderId: document.folderId,
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
+                            ),
+                            title: Text('Page ${index + 1}'),
+                            subtitle: page.ocrText != null && page.ocrText!.isNotEmpty
+                                ? Text(page.ocrText!, maxLines: 1, overflow: TextOverflow.ellipsis)
+                                : null,
+                            trailing: const Icon(Icons.drag_handle),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
   void _deleteDocument(Document document) async {
     final l10n = AppLocalizations.of(context)!;
     final confirm = await showDialog<bool>(
@@ -467,6 +652,11 @@ class _DocumentViewerScreenState extends ConsumerState<DocumentViewerScreen> {
               },
               tooltip: l10n.editPage,
             ),
+            IconButton(
+              icon: const Icon(Icons.delete_outline),
+              onPressed: () => _deleteCurrentPage(document),
+              tooltip: 'Delete Current Page',
+            ),
             FloatingActionButton(
               heroTag: 'add_page_fab',
               elevation: 0,
@@ -474,10 +664,10 @@ class _DocumentViewerScreenState extends ConsumerState<DocumentViewerScreen> {
               tooltip: l10n.addPage,
               child: const Icon(Icons.add_a_photo_outlined),
             ),
-             IconButton(
-              icon: const Icon(Icons.delete_outline), 
-              onPressed: () => _deleteDocument(document),
-              tooltip: l10n.delete,
+            IconButton(
+              icon: const Icon(Icons.reorder),
+              onPressed: () => _showReorderPagesModal(document),
+              tooltip: 'Reorder Pages',
             ),
             PopupMenuButton<String>(
               icon: const Icon(Icons.more_vert),
@@ -492,6 +682,9 @@ class _DocumentViewerScreenState extends ConsumerState<DocumentViewerScreen> {
                     break;
                   case 'folder':
                     _moveToFolder(document);
+                    break;
+                  case 'delete_doc':
+                    _deleteDocument(document);
                     break;
                 }
               },
@@ -518,6 +711,14 @@ class _DocumentViewerScreenState extends ConsumerState<DocumentViewerScreen> {
                     contentPadding: EdgeInsets.zero,
                     leading: const Icon(Icons.folder_open),
                     title: Text(l10n.moveToFolder),
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'delete_doc',
+                  child: ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(Icons.delete_forever, color: Theme.of(context).colorScheme.error),
+                    title: Text(l10n.delete, style: TextStyle(color: Theme.of(context).colorScheme.error)),
                   ),
                 ),
               ],

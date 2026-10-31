@@ -1,8 +1,9 @@
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 import 'package:image/image.dart' as img;
 
-/// Image utility functions for processing scanned documents
+/// Image utility functions for processing scanned documents in background isolates
 class ImageUtils {
   ImageUtils._();
 
@@ -12,38 +13,44 @@ class ImageUtils {
     int maxDimension = 1920,
     int quality = 85,
   }) async {
-    final image = img.decodeImage(imageBytes);
-    if (image == null) throw Exception('Failed to decode image');
+    return Isolate.run(() {
+      final image = img.decodeImage(imageBytes);
+      if (image == null) throw Exception('Failed to decode image');
 
-    final resized = img.copyResize(
-      image,
-      width: image.width > image.height ? maxDimension : null,
-      height: image.height >= image.width ? maxDimension : null,
-      interpolation: img.Interpolation.linear,
-    );
+      final resized = img.copyResize(
+        image,
+        width: image.width > image.height ? maxDimension : null,
+        height: image.height >= image.width ? maxDimension : null,
+        interpolation: img.Interpolation.linear,
+      );
 
-    return Uint8List.fromList(img.encodeJpg(resized, quality: quality));
+      return Uint8List.fromList(img.encodeJpg(resized, quality: quality));
+    });
   }
 
-  /// Generate thumbnail from image
+  /// Generate thumbnail from image (256x256 default square thumbnail)
   static Future<Uint8List> generateThumbnail(
     Uint8List imageBytes, {
     int size = 256,
   }) async {
-    final image = img.decodeImage(imageBytes);
-    if (image == null) throw Exception('Failed to decode image');
+    return Isolate.run(() {
+      final image = img.decodeImage(imageBytes);
+      if (image == null) throw Exception('Failed to decode image');
 
-    final thumbnail = img.copyResizeCropSquare(image, size: size);
-    return Uint8List.fromList(img.encodeJpg(thumbnail, quality: 80));
+      final thumbnail = img.copyResizeCropSquare(image, size: size);
+      return Uint8List.fromList(img.encodeJpg(thumbnail, quality: 80));
+    });
   }
 
   /// Rotate image by specified degrees (90, 180, 270)
   static Future<Uint8List> rotateImage(Uint8List imageBytes, int degrees) async {
-    final image = img.decodeImage(imageBytes);
-    if (image == null) throw Exception('Failed to decode image');
+    return Isolate.run(() {
+      final image = img.decodeImage(imageBytes);
+      if (image == null) throw Exception('Failed to decode image');
 
-    final rotated = img.copyRotate(image, angle: degrees.toDouble());
-    return Uint8List.fromList(img.encodeJpg(rotated, quality: 90));
+      final rotated = img.copyRotate(image, angle: degrees.toDouble());
+      return Uint8List.fromList(img.encodeJpg(rotated, quality: 90));
+    });
   }
 
   /// Save bytes to file

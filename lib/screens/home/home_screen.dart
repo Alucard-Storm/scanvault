@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,6 +12,7 @@ import '../../services/export_service.dart';
 import '../document_viewer/share_options_dialog.dart';
 import '../../utils/folder_icons.dart';
 
+import '../../widgets/decrypted_image.dart';
 import '../../providers/document_provider.dart';
 
 /// Home screen displaying the list of scanned documents
@@ -474,23 +473,22 @@ class _DocumentListItem extends ConsumerWidget {
         children: [
           Hero(
             tag: 'doc_thumb_${document.id}',
-            child: Container(
-              width: 50,
-              height: 50,
-              decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(8),
-                image: document.thumbnailPath != null
-                    ? DecorationImage(
-                        image: FileImage(File(document.thumbnailPath!))
-                            as ImageProvider,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: SizedBox(
+                width: 50,
+                height: 50,
+                child: document.thumbnailPath != null
+                    ? DecryptedImage(
+                        imagePath: document.thumbnailPath!,
+                        folderId: document.folderId,
                         fit: BoxFit.cover,
                       )
-                    : null,
+                    : Container(
+                        color: theme.colorScheme.surfaceContainerHighest,
+                        child: Icon(Icons.description, color: theme.colorScheme.primary),
+                      ),
               ),
-              child: document.thumbnailPath == null
-                  ? Icon(Icons.description, color: theme.colorScheme.primary)
-                  : null,
             ),
           ),
           if (isSelectionMode)
@@ -800,8 +798,9 @@ class _DocumentGridItem extends StatelessWidget {
                   child: Hero(
                     tag: 'doc_thumb_${document.id}',
                     child: document.thumbnailPath != null
-                      ? Image.file(
-                          File(document.thumbnailPath!),
+                      ? DecryptedImage(
+                          imagePath: document.thumbnailPath!,
+                          folderId: document.folderId,
                           fit: BoxFit.cover,
                         )
                       : Container(
