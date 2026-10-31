@@ -46,14 +46,17 @@ class _OcrScreenState extends ConsumerState<OcrScreen> {
   @override
   void dispose() {
     _textController.dispose();
-    OcrService.dispose();
     super.dispose();
   }
 
   Future<void> _extractText() async {
     setState(() => _isLoading = true);
     try {
-      final text = await OcrService.extractText(widget.imageUrl!);
+      final document = ref.read(documentsProvider.notifier).getDocumentById(widget.documentId);
+      final text = await OcrService.extractText(
+        widget.imageUrl!,
+        folderId: document?.folderId,
+      );
       if (mounted) {
         setState(() {
           _textController.text = text;
@@ -88,11 +91,16 @@ class _OcrScreenState extends ConsumerState<OcrScreen> {
           return p;
         }).toList();
         
-        // Also update document level OCR text if needed, or just keep it per page
-        // For now let's just update the page
+        final aggregatedOcrText = updatedPages
+            .where((p) => p.ocrText != null && p.ocrText!.trim().isNotEmpty)
+            .map((p) => p.ocrText!.trim())
+            .join('\n\n');
         
         await ref.read(documentsProvider.notifier).updateDocument(
-          document.copyWith(pages: updatedPages),
+          document.copyWith(
+            pages: updatedPages,
+            ocrText: aggregatedOcrText.isNotEmpty ? aggregatedOcrText : null,
+          ),
         );
         
         if (mounted) {

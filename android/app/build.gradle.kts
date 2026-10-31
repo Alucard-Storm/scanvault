@@ -43,3 +43,11 @@ android {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // Official Microsoft ONNX Runtime Mobile for Android
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.19.2")
+    
+    // Coroutines for background execution
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+}

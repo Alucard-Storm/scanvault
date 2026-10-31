@@ -33,7 +33,7 @@ pie title Implementation Progress by Phase
 | :--- | :--- | :---: | :---: | :---: |
 | **Phase 0** | Triage, Test Suite, Analyzer & Platform Guards | **P0 (Immediate)** | 6 | `[DONE]` |
 | **Phase 1** | Vault Security, In-Memory Decryption & DB Integrity | **P0 (Critical)** | 6 | `[DONE]` |
-| **Phase 2** | Indra ONNX Multilingual OCR Integration (10 Languages) | **P1 (Core)** | 8 | `[NOT STARTED]` |
+| **Phase 2** | Indra ONNX Multilingual OCR Integration (10 Languages) | **P1 (Core)** | 8 | `[DONE]` |
 | **Phase 3** | Core Scanner Pipeline, Thumbnail & Export Remediation | **P1 (Core)** | 7 | `[NOT STARTED]` |
 | **Phase 4** | Zero-Knowledge Privacy & Regional Differentiation | **P1 (High)** | 6 | `[NOT STARTED]` |
 | **Phase 5** | Indian Business Intelligence & AirVault P2P Transfer | **P2 (Strategic)** | 6 | `[NOT STARTED]` |
@@ -236,21 +236,21 @@ sequenceDiagram
     Channel-->>UI: Return result
 ```
 
-- [ ] **Task 2.1: Model Weights Retrieval & INT8 Edge Quantization**
-  - **Status:** `[NOT STARTED]`
+- [x] **Task 2.1: Model Weights Retrieval & INT8 Edge Quantization**
+  - **Status:** `[DONE]`
   - **Priority:** P1 | **Complexity:** Medium
   - **Affected Files:** `assets/models/`, `quantize.py`
   - **Action Items:**
     1. Clone raw model weights from Hugging Face `datalab-to/indra-ocr`:
        - `det.onnx` (390 KB), `orient.onnx` (372 KB), `rec_world.onnx` (5.63 MB), `rec.onnx` (5.04 MB), `meta.json` (212 KB).
     2. Execute dynamic INT8 quantization via Python:
-       - Produces `det_int8.onnx` (~280 KB) and `rec_world_int8.onnx` (~2.9 MB).
+       - Produces `det_int8.onnx` (~199 KB) and `rec_world_int8.onnx` (~1.5 MB).
     3. Place quantized models and `meta.json` in `assets/models/`.
     4. Register models in [`pubspec.yaml`](file:///home/alucard/Project/scanvault/pubspec.yaml#L110).
-  - **Verification:** Verify total asset footprint is < 7 MB on disk.
+  - **Verification:** Verify total asset footprint is < 7 MB on disk (quantized models ~3.4 MB total).
 
-- [ ] **Task 2.2: Android Gradle Dependency & Build Setup**
-  - **Status:** `[NOT STARTED]`
+- [x] **Task 2.2: Android Gradle Dependency & Build Setup**
+  - **Status:** `[DONE]`
   - **Priority:** P1 | **Complexity:** Low
   - **Affected Files:** [`android/app/build.gradle.kts`](file:///home/alucard/Project/scanvault/android/app/build.gradle.kts)
   - **Action Items:**
@@ -258,8 +258,8 @@ sequenceDiagram
     2. Add `implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")`.
   - **Verification:** Sync Gradle and verify project compiles cleanly without dependency resolution errors.
 
-- [ ] **Task 2.3: Native Android Inference Engine (`IndraOcrEngine.kt`)**
-  - **Status:** `[NOT STARTED]`
+- [x] **Task 2.3: Native Android Inference Engine (`IndraOcrEngine.kt`)**
+  - **Status:** `[DONE]`
   - **Priority:** P1 | **Complexity:** High
   - **Affected Files:** `android/app/src/main/kotlin/com/unaveragedevs/scanvault/IndraOcrEngine.kt`
   - **Action Items:**
@@ -267,15 +267,15 @@ sequenceDiagram
     2. Implement image downscaling: cap detection input to max 1600px, ensure dimensions are multiples of 32.
     3. Implement CHW ImageNet normalization (`mean=[0.485, 0.456, 0.406]`, `std=[0.229, 0.224, 0.225]`).
     4. Implement line segmentation from probability map (threshold 0.3, horizontal projection or contour bounding box extraction).
-    5. Implement line crop normalization: fixed height of 48px, preserving aspect ratio.
+    5. Implement line crop normalization: fixed height of 32px, preserving aspect ratio.
     6. Implement `rec_world.onnx` line inference.
     7. Implement CTC greedy decoding with blank suppression and character token lookup using `meta.json`.
     8. Implement reading order sorting (Y-coordinate primary, X-coordinate secondary).
     9. Ensure all `OnnxTensor` instances are closed explicitly to prevent JNI memory leaks.
   - **Verification:** Unit test native engine with test bitmap; verify valid Hindi and English text extraction.
 
-- [ ] **Task 2.4: Native Android Platform Channel Bridge (`MainActivity.kt`)**
-  - **Status:** `[NOT STARTED]`
+- [x] **Task 2.4: Native Android Platform Channel Bridge (`MainActivity.kt`)**
+  - **Status:** `[DONE]`
   - **Priority:** P1 | **Complexity:** Low
   - **Affected Files:** [`android/app/src/main/kotlin/com/unaveragedevs/scanvault/MainActivity.kt`](file:///home/alucard/Project/scanvault/android/app/src/main/kotlin/com/unaveragedevs/scanvault/MainActivity.kt)
   - **Action Items:**
@@ -284,8 +284,8 @@ sequenceDiagram
     3. Expose `extractText(imagePath)` on `Dispatchers.Default` (background worker pool).
   - **Verification:** Flutter invokes `extractText` without freezing UI frames.
 
-- [ ] **Task 2.5: Native iOS Integration (`Podfile` & `AppDelegate.swift`)**
-  - **Status:** `[NOT STARTED]`
+- [x] **Task 2.5: Native iOS Integration (`Podfile` & `AppDelegate.swift`)**
+  - **Status:** `[DONE]`
   - **Priority:** P1 | **Complexity:** Medium
   - **Affected Files:**
     - `ios/Podfile`
@@ -296,8 +296,8 @@ sequenceDiagram
     3. Implement iOS inference pipeline using CoreML execution provider (`OrtSessionOptions.appendExecutionProvider_CoreML()`).
   - **Verification:** Test on iOS simulator/device; verify channel responses.
 
-- [ ] **Task 2.6: Refactor Flutter `OcrService.dart` & Eliminate Singleton Crash**
-  - **Status:** `[NOT STARTED]`
+- [x] **Task 2.6: Refactor Flutter `OcrService.dart` & Eliminate Singleton Crash**
+  - **Status:** `[DONE]`
   - **Priority:** P0 | **Complexity:** Medium
   - **Affected Files:**
     - [`lib/services/ocr_service.dart`](file:///home/alucard/Project/scanvault/lib/services/ocr_service.dart)
@@ -308,8 +308,8 @@ sequenceDiagram
     3. Remove `OcrService.dispose()` call from [`OcrScreen.dispose`](file:///home/alucard/Project/scanvault/lib/screens/ocr/ocr_screen.dart#L49) to eliminate the fatal singleton disposal crash.
   - **Verification:** Open OCR screen, navigate back, scan another document; confirm OCR still works immediately without app restart.
 
-- [ ] **Task 2.7: Connect Multilingual OCR to `CameraScreen` Smart Naming**
-  - **Status:** `[NOT STARTED]`
+- [x] **Task 2.7: Connect Multilingual OCR to `CameraScreen` Smart Naming**
+  - **Status:** `[DONE]`
   - **Priority:** P1 | **Complexity:** Low
   - **Affected Files:** [`lib/screens/camera/camera_screen.dart:97-125`](file:///home/alucard/Project/scanvault/lib/screens/camera/camera_screen.dart#L97-L125)
   - **Action Items:**
@@ -318,8 +318,8 @@ sequenceDiagram
     3. Pass recognized Indic or English text into [`SmartNamingService.analyzeContent`](file:///home/alucard/Project/scanvault/lib/services/smart_naming_service.dart).
   - **Verification:** Scan a Hindi receipt or bill; verify suggested title accurately reflects document keywords (e.g. "रसीद", "बिल", "बिजली").
 
-- [ ] **Task 2.8: Unify Page OCR and Document-Level OCR State**
-  - **Status:** `[NOT STARTED]`
+- [x] **Task 2.8: Unify Page OCR and Document-Level OCR State**
+  - **Status:** `[DONE]`
   - **Priority:** P1 | **Complexity:** Low
   - **Affected Files:** [`lib/screens/ocr/ocr_screen.dart:84-96`](file:///home/alucard/Project/scanvault/lib/screens/ocr/ocr_screen.dart#L84-L96)
   - **Action Items:**
